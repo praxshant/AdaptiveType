@@ -1,0 +1,106 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+  previewFeatures = ["postgresqlExtensions"]
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+  extensions = [pg_trgm, pgcrypto]
+}
+
+model User {
+  id           String    @id @default(cuid())
+  email        String    @unique
+  name         String?
+  preferences  Json      @default("{}")
+  sessions     Session[]
+  keystrokes   Keystroke[]
+  typingScores TypingScore[]
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  refreshToken String   @unique
+  userAgent    String?
+  ipAddress    String?
+  expiresAt    DateTime
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model Keystroke {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  key         String
+  keyCode     Int
+  keyDownTime Int
+  keyUpTime   Int
+  correct     Boolean
+  timestamp   DateTime @default(now())
+  sessionId   String?
+}
+
+model TypingScore {
+  id            String   @id @default(cuid())
+  userId        String
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  wpm           Float
+  accuracy      Float
+  errorRate     Float
+  sessionLength Int
+  textLength    Int
+  timestamp     DateTime @default(now())
+  sessionId     String?
+}
+
+model Exercise {
+  id          String   @id @default(cuid())
+  title       String
+  description String?
+  content     String
+  difficulty  Int      @default(1)
+  tags        String[]
+  isPublic    Boolean  @default(true)
+  createdBy   String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model UserExerciseProgress {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  exerciseId  String
+  exercise    Exercise @relation(fields: [exerciseId], references: [id], onDelete: Cascade)
+  completed   Boolean  @default(false)
+  score       Float?
+  bestWpm     Float?
+  bestAccuracy Float?
+  attempts    Int      @default(0)
+  lastAttempt DateTime?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([userId, exerciseId])
+}
+
+model AiFeedback {
+  id          String   @id @default(cuid())
+  sessionId   String?
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  feedback    String
+  type        String   // 'tip', 'insight', 'encouragement', etc.
+  metadata    Json?    // Additional context for the feedback
+  isRead      Boolean  @default(false)
+  createdAt   DateTime @default(now())
+}
